@@ -22,6 +22,8 @@ function database() {
   return createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
 }
 export async function GET(request: NextRequest) {
+  // Vercel Cron invokes routes with GET; route its authenticated request into discovery.
+  if(process.env.CRON_SECRET && suppliedToken(request)===process.env.CRON_SECRET) return POST(request);
   if(!adminAuthorized(request)) return NextResponse.json({error:"Unauthorized"},{status:401});
   try {
     const db=database();
