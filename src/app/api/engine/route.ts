@@ -5,9 +5,9 @@ import { discoverPublicItems, inferEntityType, scoreDiscovery } from "@/lib/conn
 export const runtime = "nodejs";
 export const maxDuration = 60;
 function authorized(request: NextRequest) {
-  const expected=process.env.ENGINE_ADMIN_TOKEN;
   const supplied=request.headers.get("authorization")?.replace(/^Bearer\s+/i,"");
-  return Boolean(expected && supplied && supplied===expected);
+  const allowed=[process.env.ENGINE_ADMIN_TOKEN,process.env.CRON_SECRET].filter(Boolean);
+  return Boolean(supplied && allowed.some(secret=>secret===supplied));
 }
 function database() {
   const url=process.env.SUPABASE_URL;
