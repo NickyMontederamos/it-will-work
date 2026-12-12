@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
     if(leads.error) throw leads.error;
     if(runs.error) throw runs.error;
     if(drafts.error) throw drafts.error;
-    return NextResponse.json({leads:leads.data,runs:runs.data,draftCounts:{total:drafts.data.length,pending:drafts.data.filter(d=>d.status==="draft").length,approved:drafts.data.filter(d=>d.status==="approved").length,sent:drafts.data.filter(d=>d.status==="sent").length}});
+    const draftRows=drafts.data ?? [];\n    return NextResponse.json({leads:leads.data ?? [],runs:runs.data ?? [],draftCounts:{total:draftRows.length,pending:draftRows.filter(d=>d.status==="draft").length,approved:draftRows.filter(d=>d.status==="approved").length,sent:draftRows.filter(d=>d.status==="sent").length}});
   } catch(error) { return NextResponse.json({error:error instanceof Error?error.message:"Engine status unavailable"},{status:503}); }
 }
 export async function POST(request: NextRequest) {
