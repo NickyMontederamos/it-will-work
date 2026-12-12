@@ -4,10 +4,16 @@ import { discoverPublicItems, inferEntityType, scoreDiscovery } from "@/lib/conn
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
-function authorized(request: NextRequest) {
-  const supplied=request.headers.get("authorization")?.replace(/^Bearer\s+/i,"");
-  const allowed=[process.env.ENGINE_ADMIN_TOKEN,process.env.CRON_SECRET].filter(Boolean);
-  return Boolean(supplied && allowed.some(secret=>secret===supplied));
+function suppliedToken(request: NextRequest) {
+  return request.headers.get("authorization")?.replace(/^Bearer\s+/i,"");
+}
+function adminAuthorized(request: NextRequest) {
+  const supplied=suppliedToken(request);
+  return Boolean(supplied && process.env.ENGINE_ADMIN_TOKEN && supplied===process.env.ENGINE_ADMIN_TOKEN);
+}
+function discoveryAuthorized(request: NextRequest) {
+  const supplied=suppliedToken(request);
+  return Boolean(supplied && [process.env.ENGINE_ADMIN_TOKEN,process.env.CRON_SECRET].filter(Boolean).some(secret=>secret===supplied));
 }
 function database() {
   const url=process.env.SUPABASE_URL;
@@ -16,7 +22,7 @@ function database() {
   return createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
 }
 export async function GET(request: NextRequest) {
-  if(!authorized(request)) return NextResponse.json({error:"Unauthorized"},{status:401});
+  if(!adminAuthorized(request)) return NextResponse.json({error:"Unauthorized"},{status:401});
   try {
     const db=database();
     const [leads,runs,drafts]=await Promise.all([
@@ -27,11 +33,12 @@ export async function GET(request: NextRequest) {
     if(leads.error) throw leads.error;
     if(runs.error) throw runs.error;
     if(drafts.error) throw drafts.error;
-    const draftRows=drafts.data ?? [];\n    return NextResponse.json({leads:leads.data ?? [],runs:runs.data ?? [],draftCounts:{total:draftRows.length,pending:draftRows.filter(d=>d.status==="draft").length,approved:draftRows.filter(d=>d.status==="approved").length,sent:draftRows.filter(d=>d.status==="sent").length}});
+    const draftRows=drafts.data ?? [];
+    return NextResponse.json({leads:leads.data ?? [],runs:runs.data ?? [],draftCounts:{total:draftRows.length,pending:draftRows.filter(d=>d.status==="draft").length,approved:draftRows.filter(d=>d.status==="approved").length,sent:draftRows.filter(d=>d.status==="sent").length}});
   } catch(error) { return NextResponse.json({error:error instanceof Error?error.message:"Engine status unavailable"},{status:503}); }
 }
 export async function POST(request: NextRequest) {
-  if(!authorized(request)) return NextResponse.json({error:"Unauthorized"},{status:401});
+  if(!discoveryAuthorized(request)) return NextResponse.json({error:"Unauthorized"},{status:401});
   let runId: string|undefined;
   try {
     const db=database();
